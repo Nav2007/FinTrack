@@ -1,8 +1,8 @@
-import Account from './pages/protected_pages/Accounts'
+import LoginForm from'./pages/LoginForm'
 function App() {
   return (
     <>
-    <Account/>
+    <LoginForm/>
     </>
 
   )
