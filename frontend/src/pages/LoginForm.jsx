@@ -3,6 +3,7 @@ import {z} from "zod";
 import {zodResolver} from "@hookform/resolvers/zod";
 import Name from "../inputs/NameInput";
 import Password from "../inputs/PasswordInput";
+import { loginUser } from "../api/authApi";
 
 const loginSchema = z.object({
   username: z.string().trim().min(1, "Enter your username"),
@@ -12,9 +13,19 @@ export default function Login(){
     const{register,handleSubmit,formState:{errors}}=useForm({
           resolver: zodResolver(loginSchema),
         });
-        function onSubmit(data) {
-        console.log(data);
-        }
+        
+const onSubmit = async (data) => {
+    try {
+        const response = await loginUser(data);
+
+        localStorage.setItem("token", response.data.token);
+
+        console.log(response.data.message);
+
+    } catch (err) {
+        console.error(err.response?.data?.message || err.message);
+    }
+};
     return (
         <>
             <form onSubmit={handleSubmit(onSubmit)}>

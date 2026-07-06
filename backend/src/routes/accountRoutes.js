@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const validate = require("../middlewares/validate");
+const authenticate=require("../middlewares/authMiddleware")
 
 const {
     generalAccountSchema
@@ -19,6 +20,8 @@ const {
 const {
     creditAccountRegister
 } = require("../controllers/creditAccountController");
+
+router.use(authenticate)
 
 router.post(
     "/general",
