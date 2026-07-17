@@ -12,7 +12,6 @@ const register = async (req, res) => {
             password,
             currency
         } = req.body;
-
         // Check email
         const [emailUser] = await pool.query(
             "SELECT id FROM users WHERE email = ?",

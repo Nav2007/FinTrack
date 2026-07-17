@@ -1,28 +1,37 @@
-const {createCreditAccount}=require('../services/creditAccountServices')
+const {
+    createCreditAccount
+} = require("../services/creditAccountServices");
 
-const creditAccountRegister=async (req,res)=>{
-        try{
-            const {name,creditLimit,currentOutstanding,dueDay,color}=req.body
+const creditAccountRegister = async (req, res, next) => {
 
-            await createCreditAccount(name,creditLimit,currentOutstanding,dueDay,color)
-            return res.status(201).json({ message: "Account created successfully"})
-        }
-         catch (error) {
+    try {
 
-        if (error.status === 400) {
+        const {
+            name,
+            creditLimit,
+            currentOutstanding,
+            dueDay,
+            color
+        } = req.body;
 
-            return res.status(400).json({
-                field: error.field,
-                message: error.message
-            });
+        await createCreditAccount(
+            name,
+            creditLimit,
+            currentOutstanding,
+            dueDay,
+            color,
+            req.user.userId
+        );
 
-        }
-        console.error(error);
-        return res.status(500).json({
-            message: "Server Error"
+        res.status(201).json({
+            message: "Account created successfully"
         });
+
+    } catch (err) {
+        next(err);
     }
-    }
+
+};
 
 module.exports = {
     creditAccountRegister
