@@ -1,7 +1,11 @@
-import API from "./axiosInstance";
+import API from "./axios";
 
-export const registerUser = (userData) =>
-    API.post("/auth/register", userData);
+export const registerUser = async (data) => {
+    const response = await API.post("/auth/register", data);
+    return response.data;
+};
 
-export const loginUser = (loginData) =>
-    API.post("/auth/login", loginData);
+export const loginUser = async (data) => {
+    const response = await API.post("/auth/login", data);
+    return response.data;
+};

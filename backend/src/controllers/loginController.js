@@ -1,6 +1,6 @@
 const { login } = require("../services/loginServices");
 
-const loginUser = async (req, res) => {
+const loginUser = async (req, res,next) => {
     try {
         const { username, password } = req.body;
 
@@ -13,18 +13,7 @@ const loginUser = async (req, res) => {
 
     } catch (error) {
 
-        if (error.status === 400) {
-            return res.status(400).json({
-                field: error.field,
-                message: error.message,
-            });
-        }
-
-        console.error(error);
-
-        return res.status(500).json({
-            message: "Server Error",
-        });
+        next(error);
     }
 };
 

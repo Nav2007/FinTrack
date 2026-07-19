@@ -1,19 +1,16 @@
-import axios from "axios";
+import API from "./axios";
 
-const API = axios.create({
-    baseURL: "http://localhost:5000/api",
-});
-
-export const createGeneralAccount = (accountData) => {
-    return API.post(
-        "/accounts/general",
-        accountData
-    );
+export const getAccounts = async () => {
+  const response = await API.get("/accounts");
+  return response.data;
 };
 
-export const createCreditAccount = (accountData) => {
-    return API.post(
-        "/accounts/credit",
-        accountData
-    );
+export const createGeneralAccount = async (data) => {
+  const response = await API.post("/accounts/general", data);
+  return response.data;
+};
+
+export const createCreditAccount = async (data) => {
+  const response = await API.post("/accounts/credit", data);
+  return response.data;
 };

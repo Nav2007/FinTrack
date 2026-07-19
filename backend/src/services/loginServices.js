@@ -33,7 +33,7 @@ const login = async (username, password) => {
     const token = jwt.sign(
         { userId: user.id },
         process.env.JWT_SECRET_KEY,
-        { expiresIn: "5m" }
+        { expiresIn: "5d" }
     );
 
     return { token };
