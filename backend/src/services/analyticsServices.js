@@ -97,13 +97,14 @@ const getAnalytics = async (tokenUserId) => {
 
     pool.query(
     `SELECT
-        DATE(transaction_datetime) AS date,
-        SUM(amount) AS amount
-     FROM transactions
-     WHERE user_id = ?
-     AND transaction_type = 'expense'
-     GROUP BY DATE(transaction_datetime)
-     ORDER BY date`,
+    DATE(transaction_datetime) AS date,
+    SUM(amount) AS amount
+        FROM transactions
+        WHERE user_id = ?
+        AND transaction_type = 'expense'
+        AND transaction_datetime >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+        GROUP BY DATE(transaction_datetime)
+        ORDER BY date;`,
     [tokenUserId]
     ),
 

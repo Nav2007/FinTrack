@@ -76,15 +76,19 @@ export default function TransactionForm({ onSuccess }) {
                     setValue("accountId", selectedAccount.id);
                 }
 
-        const onSubmit = async (data) => {
+const onSubmit = async (data) => {
     try {
         const selectedAccount = accounts.find(
             (account) => account.id === data.accountId
         );
 
-        const payload = {...data,accountType: selectedAccount.type,
+        const payload = {
+            ...data,
+            accountType: selectedAccount.type,
             transactionDateTime: data.transactionDateTime.toISOString(),
         };
+
+        console.log("Payload:", payload);
 
         await createTransaction(payload);
 
@@ -92,7 +96,9 @@ export default function TransactionForm({ onSuccess }) {
 
         onSuccess?.();
     } catch (err) {
-        console.error(err);
+        console.log("Status:", err.response?.status);
+        console.log("Response:", err.response?.data);
+        console.log("Full Error:", err);
 
         if (err.response?.data?.field) {
             setError(err.response.data.field, {
@@ -101,7 +107,7 @@ export default function TransactionForm({ onSuccess }) {
             });
         }
     }
-};
+}
 
         
 

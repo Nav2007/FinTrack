@@ -7,6 +7,7 @@ const transactionRoutes = require("./src/routes/transactionRoutes");
 const profileRoutes = require("./src/routes/profileRoutes");
 const dashboardRoutes = require("./src/routes/dashboardRoutes");
 const analyticsRoutes = require("./src/routes/analyticsRoutes");
+const categoryRoutes = require("./src/routes/categoryRoutes");
 const errorHandler = require("./src/middlewares/errorHandler");
 const app = express();
 
@@ -19,6 +20,7 @@ app.use("/api/transactions", transactionRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/categories", categoryRoutes);
 
 app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
