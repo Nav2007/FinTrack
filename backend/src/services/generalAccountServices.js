@@ -51,7 +51,7 @@ const getGeneralAccounts = async (userId) => {
         SELECT
             id,
             name,
-            current_balance,
+            current_balance AS currentBalance,
             currency,
             color,
             icon

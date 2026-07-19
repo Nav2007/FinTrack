@@ -18,9 +18,19 @@ const getAccounts = async (req, res, next) => {
             req.user.userId
         );
 
+        const accounts = [
+            ...generalAccounts.map(account => ({
+                ...account,
+                type: "general",
+            })),
+            ...creditAccounts.map(account => ({
+                ...account,
+                type: "credit",
+            })),
+        ];
+
         res.status(200).json({
-            generalAccounts,
-            creditAccounts
+            accounts,
         });
 
     } catch (err) {

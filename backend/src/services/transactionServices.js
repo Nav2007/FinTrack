@@ -208,35 +208,90 @@ const deleteTransaction=async (transactionId,tokenUserId)=>{
     }
 }
 
-const getTransactions=async (tokenUserId,filters)=>{
-    const {minAmt,maxAmt,startDate,endDate,accountId,accountType}=filters
-    let command="SELECT id,account_type,account_id,transaction_type,category_id,amount,description,transaction_datetime from transactions WHERE user_id= ?";
-    const params=[tokenUserId]
-    if(minAmt!==undefined){
-        command+=" AND amount >= ?"
-        params.push(minAmt)
+const getTransactions = async (tokenUserId, filters) => {
+    const {
+        minAmt,
+        maxAmt,
+        startDate,
+        endDate,
+        accountId,
+        accountType
+    } = filters;
+
+    let command = `
+        SELECT
+            t.id,
+            t.transaction_type AS transactionType,
+            t.amount,
+            t.description,
+            t.transaction_datetime AS transactionDateTime,
+
+            t.account_type AS accountType,
+            t.account_id AS accountId,
+
+            c.name AS categoryName,
+            c.type AS categoryType,
+
+            CASE
+                WHEN t.account_type = 'general' THEN ga.name
+                WHEN t.account_type = 'credit' THEN ca.name
+            END AS accountName
+
+        FROM transactions t
+
+        LEFT JOIN categories c
+            ON c.id = t.category_id
+
+        LEFT JOIN general_accounts ga
+            ON t.account_type = 'general'
+            AND ga.id = t.account_id
+
+        LEFT JOIN credit_accounts ca
+            ON t.account_type = 'credit'
+            AND ca.id = t.account_id
+
+        WHERE t.user_id = ?
+    `;
+
+    const params = [tokenUserId];
+
+    if (minAmt !== undefined) {
+        command += " AND t.amount >= ?";
+        params.push(Number(minAmt));
     }
-    if(maxAmt!==undefined){
-        command+=" AND amount<= ?"
-        params.push(maxAmt)
+
+    if (maxAmt !== undefined) {
+        command += " AND t.amount <= ?";
+        params.push(Number(maxAmt));
     }
-    if(startDate!==undefined){
-        startDate.setHours(0, 0, 0, 0);
-        command+=" AND transaction_datetime>= ?"
-        params.push(startDate)
+
+    if (startDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        command += " AND t.transaction_datetime >= ?";
+        params.push(start);
     }
-    if(endDate!==undefined){
-        endDate.setHours(23, 59, 59, 999);
-        command+=" AND transaction_datetime<= ?"
-        params.push(endDate)
+
+    if (endDate !== undefined) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        command += " AND t.transaction_datetime <= ?";
+        params.push(end);
     }
-    if(accountId !== undefined) {
-        command += " AND account_type = ? AND account_id = ?";
-        params.push(accountType, accountId);
+
+    if (accountId !== undefined && accountType !== undefined) {
+        command += " AND t.account_type = ? AND t.account_id = ?";
+        params.push(accountType, Number(accountId));
     }
-    const [transactions]=await pool.query(command, params);
+
+    command += " ORDER BY t.transaction_datetime DESC";
+
+    const [transactions] = await pool.query(command, params);
+
     return transactions;
-}
+};
 
 module.exports = {
     createTransaction,

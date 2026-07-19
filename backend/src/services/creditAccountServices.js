@@ -57,9 +57,9 @@ const getCreditAccounts = async (userId) => {
         SELECT
             id,
             name,
-            credit_limit,
-            current_outstanding,
-            due_day,
+            credit_limit AS creditLimit,
+            current_outstanding AS currentOutstanding,
+            due_day AS dueDay,
             currency,
             color
         FROM credit_accounts
