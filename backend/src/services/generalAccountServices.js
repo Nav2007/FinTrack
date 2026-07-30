@@ -53,8 +53,7 @@ const getGeneralAccounts = async (userId) => {
             name,
             current_balance AS currentBalance,
             currency,
-            color,
-            icon
+            color
         FROM general_accounts
         WHERE user_id = ?
         AND is_archived = 0

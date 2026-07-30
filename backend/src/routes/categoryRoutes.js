@@ -5,7 +5,7 @@ const validate = require("../middlewares/validate");
 
 const {
     categoryValidationSchema
-} = require("../schemas/categorySchema");
+} = require("../validations/categoryValidation");
 
 const categoryController = require("../controllers/categoryController");
 

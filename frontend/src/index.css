@@ -1,1 +1,47 @@
 @import "tailwindcss";
+.react-calendar-heatmap {
+    width: 100%;
+}
+
+.react-calendar-heatmap text {
+    font-size: 12px;
+    fill: #6b7280;
+}
+
+.react-calendar-heatmap rect {
+    width: 14px;
+    height: 14px;
+    rx: 3px;
+    ry: 3px;
+    stroke: white;
+    stroke-width: 2px;
+    transition: all .2s ease;
+}
+
+.react-calendar-heatmap rect:hover {
+    stroke: #111827;
+    stroke-width: 2px;
+    cursor: pointer;
+    transform: scale(1.15);
+    transform-origin: center;
+}
+
+.react-calendar-heatmap .color-empty {
+    fill: #ebedf0;
+}
+
+.react-calendar-heatmap .color-scale-1 {
+    fill: #c6e48b;
+}
+
+.react-calendar-heatmap .color-scale-2 {
+    fill: #7bc96f;
+}
+
+.react-calendar-heatmap .color-scale-3 {
+    fill: #239a3b;
+}
+
+.react-calendar-heatmap .color-scale-4 {
+    fill: #196127;
+}
