@@ -1,9 +1,10 @@
 const logger = require("../config/logger");
 
 const errorHandler = (err, req, res, next) => {
-    const duplicateKey = err.code === "ER_DUP_ENTRY";
-    const status = duplicateKey ? 409 : (err.status || 500);
-    logger.error({ err, status, method: req.method, path: req.originalUrl }, "Request failed");
+    const duplicateKey = err.code === "23505" || err.code === "ER_DUP_ENTRY";
+    const constraintFailure = err.code === '23503' || err.code === '23514';
+    const status = duplicateKey ? 409 : (constraintFailure ? 400 : (err.status || 500));
+    (req.log || logger).error({ err, status, method: req.method, path: req.originalUrl, requestId: req.id }, "Request failed");
     const message = duplicateKey
         ? "A record with those details already exists."
         : status >= 500

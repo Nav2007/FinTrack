@@ -3,12 +3,12 @@ const categoryService = require("../services/categoryServices");
 const createCategory = async (req, res, next) => {
     try {
 
-        const { name, type } = req.body;
+        const { name, kind } = req.body;
 
         const category = await categoryService.createCategory(
             name,
             req.user.userId,
-            type
+            kind
         );
 
         res.status(201).json({
@@ -37,7 +37,13 @@ const getCategories = async (req, res, next) => {
     }
 };
 
+const archiveCategory = async (req,res,next) => {
+    try { await categoryService.archiveCategory(req.validatedParams.id,req.user.userId); res.json({message:'Category archived.'}); }
+    catch(err) { next(err); }
+};
+
 module.exports = {
     createCategory,
     getCategories
+    ,archiveCategory
 };

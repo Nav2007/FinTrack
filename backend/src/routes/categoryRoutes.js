@@ -2,10 +2,9 @@ const express = require("express");
 
 const authenticate = require("../middlewares/authenticate");
 const validate = require("../middlewares/validate");
+const validateParams = require("../middlewares/validateParams");
 
-const {
-    categoryValidationSchema
-} = require("../validations/categoryValidation");
+const { categoryValidationSchema, categoryIdSchema } = require("../validations/categoryValidation");
 
 const categoryController = require("../controllers/categoryController");
 
@@ -23,5 +22,7 @@ router.get(
     authenticate,
     categoryController.getCategories
 );
+
+router.patch('/:id/archive', authenticate, validateParams(categoryIdSchema), categoryController.archiveCategory);
 
 module.exports = router;

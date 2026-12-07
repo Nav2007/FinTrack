@@ -13,10 +13,12 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const errorHandler = require("./middlewares/errorHandler");
+const requestId = require('./middlewares/requestId');
 
 const app = express();
 const origins = new Set(env.corsOrigins);
 app.use(helmet());
+app.use(requestId);
 app.use(cors({
     origin(origin, callback) {
         if (!origin || origins.has(origin)) return callback(null, true);

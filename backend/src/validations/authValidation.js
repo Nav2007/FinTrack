@@ -36,7 +36,9 @@ const registerSchema = z.object({
     currency: z
         .string()
         .length(3, "Currency must be a three-letter code")
-        .default("INR")
+        .transform(value => value.toUpperCase())
+        .default("INR"),
+    timezone: z.string().min(1).max(100).optional()
 });
 
 module.exports = {

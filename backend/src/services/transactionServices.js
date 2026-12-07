@@ -1,214 +1,69 @@
-const pool = require("../config/db");
-const { toMinorUnits, fromMinorUnits } = require("../utils/money");
-
-const notFound = (message) => {
-    const error = new Error(message);
-    error.status = 404;
-    return error;
+const pool=require('../config/db');
+const {toMinorUnits,fromMinorUnits}=require('../utils/money');
+const {bumpDataVersion}=require('./accountServices');
+const fail=(message,status=400,field='amount')=>Object.assign(new Error(message),{status,field});
+const localDate=(instant,timezone)=>{
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(instant));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`;
 };
-
-const invalidAmount = (message, field = "amount") => {
-    const error = new Error(message);
-    error.status = 400;
-    error.field = field;
-    return error;
+const createTransaction=async(data,userId)=>pool.runInTransaction(async client=>{
+ const {accountId,transactionType,categoryId,amount,description,payeeName,transactionDateTime}=data;
+ const amt=toMinorUnits(amount); const direction=transactionType==='income'?'in':'out';
+ const accountResult=await client.query('SELECT id,type,balance,credit_limit FROM accounts WHERE id=$1 AND user_id=$2 AND is_archived=false FOR UPDATE',[accountId,userId]);
+ if(!accountResult.rows.length)throw fail('Account not found',404,null);
+ const account=accountResult.rows[0];
+ const categoryResult=await client.query(`SELECT id FROM categories WHERE id=$1 AND kind=$2 AND is_archived=false AND (user_id=$3 OR user_id IS NULL)`,[categoryId,transactionType,userId]);
+ if(!categoryResult.rows.length)throw fail('Category not found',404,null);
+ let balance=toMinorUnits(account.balance);
+ const next=balance+(direction==='in'?amt:-amt);
+ if(account.type==='credit_card'){
+   const limit=toMinorUnits(account.credit_limit);
+   if(next < -limit)throw fail('Transaction exceeds available credit limit');
+   if(next > 0)throw fail('Payment cannot exceed current outstanding balance');
+ } else if(next<0)throw fail('Expenses cannot exceed the account balance');
+ let payeeId=null;
+ if(payeeName?.trim()){
+   const name=payeeName.trim(), normalized=name.normalize('NFKC').toLocaleLowerCase('en-US');
+   const payee=await client.query(`INSERT INTO payees(user_id,name,normalized_name) VALUES($1,$2,$3) ON CONFLICT(user_id,normalized_name) DO UPDATE SET name=EXCLUDED.name RETURNING id`,[userId,name,normalized]);
+   payeeId=payee.rows[0].id;
+ }
+ const {rows:userRows}=await client.query('SELECT timezone FROM users WHERE id=$1',[userId]);
+ if(!userRows.length)throw fail('User not found',401,null);
+ const date=localDate(transactionDateTime,userRows[0].timezone);
+ const inserted=await client.query(`INSERT INTO transactions(user_id,account_id,kind,direction,amount,category_id,payee_id,description,txn_datetime,txn_date)
+   VALUES($1,$2,'standard',$3,$4,$5,$6,$7,$8,$9) RETURNING id`,[userId,accountId,direction,fromMinorUnits(amt),categoryId,payeeId,description??null,transactionDateTime,date]);
+ await client.query('UPDATE accounts SET balance=$1 WHERE id=$2 AND user_id=$3',[fromMinorUnits(next),accountId,userId]);
+ await bumpDataVersion(client,userId);
+ return inserted.rows[0].id;
+});
+const deleteTransaction=async(id,userId)=>pool.runInTransaction(async client=>{
+ const {rows}=await client.query(`SELECT id,account_id,direction,amount FROM transactions WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL FOR UPDATE`,[id,userId]);
+ if(!rows.length)throw fail('Transaction not found',404,null);
+ const txn=rows[0];
+ const ar=await client.query('SELECT id,type,balance,credit_limit FROM accounts WHERE id=$1 AND user_id=$2 FOR UPDATE',[txn.account_id,userId]);
+ if(!ar.rows.length)throw fail('Account not found',404,null);
+ const account=ar.rows[0], amt=toMinorUnits(txn.amount), balance=toMinorUnits(account.balance);
+ const next=balance+(txn.direction==='in'?-amt:amt);
+ if(account.type==='credit_card'&&(next>0||next < -toMinorUnits(account.credit_limit)))throw fail('Deleting this transaction would violate the credit limit');
+ if(account.type!=='credit_card'&&next<0)throw fail('Deleting this transaction would make the balance negative');
+ await client.query('UPDATE accounts SET balance=$1 WHERE id=$2 AND user_id=$3',[fromMinorUnits(next),account.id,userId]);
+ await client.query('UPDATE transactions SET deleted_at=now(),updated_at=now() WHERE id=$1 AND user_id=$2',[id,userId]);
+ await bumpDataVersion(client,userId);
+});
+const getTransactions=async(userId,filters)=>{
+ let sql=`SELECT t.id,t.kind,t.direction,CASE t.direction WHEN 'in' THEN 'income' ELSE 'expense' END AS "transactionType",t.amount,t.description,t.txn_datetime AS "transactionDateTime",t.txn_date AS "transactionDate",t.account_id AS "accountId",a.name AS "accountName",c.name AS "categoryName",c.kind AS "categoryType",p.name AS "payeeName" FROM transactions t JOIN accounts a ON a.id=t.account_id LEFT JOIN categories c ON c.id=t.category_id LEFT JOIN payees p ON p.id=t.payee_id WHERE t.user_id=$1 AND t.deleted_at IS NULL`;
+ const params=[userId]; const add=(clause,value)=>{params.push(value);sql+=` AND ${clause.replace('?',`$${params.length}`)}`;};
+ if(filters.minAmt!==undefined)add('t.amount >= ?',filters.minAmt);
+ if(filters.maxAmt!==undefined)add('t.amount <= ?',filters.maxAmt);
+ if(filters.startDate!==undefined)add('t.txn_date >= ?',filters.startDate);
+ if(filters.endDate!==undefined)add('t.txn_date <= ?',filters.endDate);
+ if(filters.accountId!==undefined)add('t.account_id = ?',filters.accountId);
+ if(filters.cursor){let c;try{c=JSON.parse(Buffer.from(filters.cursor,'base64url').toString());}catch{throw fail('Invalid pagination cursor',400,'cursor');}
+ if(!Number.isSafeInteger(c.id)||typeof c.date!=='string')throw fail('Invalid pagination cursor',400,'cursor');
+ params.push(c.date,c.date,c.id);sql+=` AND (t.txn_datetime<$${params.length-2} OR (t.txn_datetime=$${params.length-1} AND t.id<$${params.length}))`;}
+ params.push(filters.limit+1);sql+=` ORDER BY t.txn_datetime DESC,t.id DESC LIMIT $${params.length}`;
+ const {rows}=await pool.query(sql,params);const hasMore=rows.length>filters.limit;const page=hasMore?rows.slice(0,filters.limit):rows;const last=page[page.length-1];
+ const transactions=page.map(row=>({...row,amount:Number(fromMinorUnits(toMinorUnits(row.amount)))}));
+ return {transactions,nextCursor:hasMore&&last?Buffer.from(JSON.stringify({date:last.transactionDateTime,id:last.id})).toString('base64url'):null};
 };
-
-const lockOwnedAccount = async (con, userId, accountType, accountId) => {
-    const table = accountType === "general" ? "general_accounts" : "credit_accounts";
-    const columns = accountType === "general"
-        ? "current_balance"
-        : "current_outstanding, credit_limit";
-    const [rows] = await con.query(
-        `SELECT ${columns} FROM ${table} WHERE id = ? AND user_id = ? FOR UPDATE`,
-        [accountId, userId]
-    );
-    if (rows.length === 0) throw notFound("Account not found");
-    return rows[0];
-};
-
-const assertCategory = async (con, userId, categoryId, transactionType) => {
-    const [rows] = await con.query(
-        `SELECT id FROM categories
-         WHERE id = ? AND type = ? AND (user_id = ? OR user_id IS NULL)
-         FOR UPDATE`,
-        [categoryId, transactionType, userId]
-    );
-    if (rows.length === 0) throw notFound("Category not found");
-};
-
-const createTransaction = async (data, tokenUserId) => {
-    const {
-        accountType, accountId, transactionType, categoryId,
-        amount, description, transactionDateTime
-    } = data;
-    const amountMinor = toMinorUnits(amount);
-    const mysqlDateTime = new Date(transactionDateTime)
-        .toISOString().slice(0, 19).replace("T", " ");
-    const con = await pool.getConnection();
-    try {
-        await con.beginTransaction();
-        const account = await lockOwnedAccount(con, tokenUserId, accountType, accountId);
-        await assertCategory(con, tokenUserId, categoryId, transactionType);
-
-        if (accountType === "general") {
-            const balanceMinor = toMinorUnits(account.current_balance);
-            if (transactionType === "expense" && amountMinor > balanceMinor) {
-                throw invalidAmount("Expenses cannot exceed the account balance");
-            }
-            await con.query(
-                `INSERT INTO transactions
-                 (account_type, account_id, transaction_type, category_id, amount, description, user_id, transaction_datetime)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                [accountType, accountId, transactionType, categoryId, fromMinorUnits(amountMinor), description, tokenUserId, mysqlDateTime]
-            );
-            const operator = transactionType === "income" ? "+" : "-";
-            await con.query(
-                `UPDATE general_accounts SET current_balance = current_balance ${operator} ? WHERE id = ? AND user_id = ?`,
-                [fromMinorUnits(amountMinor), accountId, tokenUserId]
-            );
-        } else {
-            const outstandingMinor = toMinorUnits(account.current_outstanding);
-            const limitMinor = toMinorUnits(account.credit_limit);
-            const nextMinor = transactionType === "expense"
-                ? outstandingMinor + amountMinor
-                : outstandingMinor - amountMinor;
-            if (transactionType === "expense" && nextMinor > limitMinor) {
-                throw invalidAmount("Transaction exceeds available credit limit");
-            }
-            if (transactionType === "income" && nextMinor < 0) {
-                throw invalidAmount("Payment cannot exceed current outstanding balance");
-            }
-            await con.query(
-                `INSERT INTO transactions
-                 (account_type, account_id, transaction_type, category_id, amount, description, user_id, transaction_datetime)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                [accountType, accountId, transactionType, categoryId, fromMinorUnits(amountMinor), description, tokenUserId, mysqlDateTime]
-            );
-            const operator = transactionType === "expense" ? "+" : "-";
-            await con.query(
-                `UPDATE credit_accounts SET current_outstanding = current_outstanding ${operator} ? WHERE id = ? AND user_id = ?`,
-                [fromMinorUnits(amountMinor), accountId, tokenUserId]
-            );
-        }
-        await con.commit();
-    } catch (error) {
-        await con.rollback();
-        throw error;
-    } finally {
-        con.release();
-    }
-};
-
-const deleteTransaction = async (transactionId, tokenUserId) => {
-    const con = await pool.getConnection();
-    try {
-        await con.beginTransaction();
-        const [transactions] = await con.query(
-            `SELECT account_type, account_id, amount, transaction_type
-             FROM transactions WHERE id = ? AND user_id = ? FOR UPDATE`,
-            [transactionId, tokenUserId]
-        );
-        if (transactions.length === 0) throw notFound("Transaction not found");
-        const transaction = transactions[0];
-        const { account_type: accountType, account_id: accountId, transaction_type: type } = transaction;
-        const amountMinor = toMinorUnits(transaction.amount);
-        const account = await lockOwnedAccount(con, tokenUserId, accountType, accountId);
-
-        if (accountType === "general") {
-            const balanceMinor = toMinorUnits(account.current_balance);
-            if (type === "income" && balanceMinor < amountMinor) {
-                throw invalidAmount("This transaction cannot be deleted because its amount exceeds the account balance");
-            }
-            const operator = type === "income" ? "-" : "+";
-            await con.query(
-                `UPDATE general_accounts SET current_balance = current_balance ${operator} ? WHERE id = ? AND user_id = ?`,
-                [fromMinorUnits(amountMinor), accountId, tokenUserId]
-            );
-        } else {
-            const outstandingMinor = toMinorUnits(account.current_outstanding);
-            const limitMinor = toMinorUnits(account.credit_limit);
-            if (type === "income" && outstandingMinor + amountMinor > limitMinor) {
-                throw invalidAmount("This payment cannot be restored because it would exceed the credit limit");
-            }
-            if (type === "expense" && outstandingMinor < amountMinor) {
-                throw invalidAmount("This transaction cannot be deleted because it would make the outstanding balance negative");
-            }
-            const operator = type === "income" ? "+" : "-";
-            await con.query(
-                `UPDATE credit_accounts SET current_outstanding = current_outstanding ${operator} ? WHERE id = ? AND user_id = ?`,
-                [fromMinorUnits(amountMinor), accountId, tokenUserId]
-            );
-        }
-
-        await con.query(
-            "DELETE FROM transactions WHERE id = ? AND user_id = ?",
-            [transactionId, tokenUserId]
-        );
-        await con.commit();
-    } catch (error) {
-        await con.rollback();
-        throw error;
-    } finally {
-        con.release();
-    }
-};
-
-const getTransactions = async (tokenUserId, filters) => {
-    const { minAmt, maxAmt, startDate, endDate, accountId, accountType, limit = 20, cursor } = filters;
-    let command = `
-        SELECT t.id, t.transaction_type AS transactionType, t.amount,
-               t.description, t.transaction_datetime AS transactionDateTime,
-               DATE_FORMAT(t.transaction_datetime, '%Y-%m-%d %H:%i:%s.%f') AS _cursorDate,
-               t.account_type AS accountType, t.account_id AS accountId,
-               c.name AS categoryName, c.type AS categoryType,
-               CASE WHEN t.account_type = 'general' THEN ga.name
-                    WHEN t.account_type = 'credit' THEN ca.name END AS accountName
-        FROM transactions t
-        LEFT JOIN categories c ON c.id = t.category_id
-        LEFT JOIN general_accounts ga ON t.account_type = 'general' AND ga.id = t.account_id
-        LEFT JOIN credit_accounts ca ON t.account_type = 'credit' AND ca.id = t.account_id
-        WHERE t.user_id = ?`;
-    const params = [tokenUserId];
-
-    if (minAmt !== undefined) { command += " AND t.amount >= ?"; params.push(minAmt); }
-    if (maxAmt !== undefined) { command += " AND t.amount <= ?"; params.push(maxAmt); }
-    if (startDate !== undefined) {
-        const start = new Date(startDate); start.setHours(0, 0, 0, 0);
-        command += " AND t.transaction_datetime >= ?"; params.push(start);
-    }
-    if (endDate !== undefined) {
-        const end = new Date(endDate); end.setHours(23, 59, 59, 999);
-        command += " AND t.transaction_datetime <= ?"; params.push(end);
-    }
-    if (accountId !== undefined && accountType !== undefined) {
-        command += " AND t.account_type = ? AND t.account_id = ?";
-        params.push(accountType, accountId);
-    }
-    if (cursor) {
-        let decoded;
-        try { decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")); }
-        catch { throw invalidAmount("Invalid pagination cursor", "cursor"); }
-        if (!Number.isSafeInteger(decoded.id) || typeof decoded.date !== "string" || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$/.test(decoded.date)) {
-            throw invalidAmount("Invalid pagination cursor", "cursor");
-        }
-        command += " AND (t.transaction_datetime < ? OR (t.transaction_datetime = ? AND t.id < ?))";
-        params.push(decoded.date, decoded.date, decoded.id);
-    }
-    command += " ORDER BY t.transaction_datetime DESC, t.id DESC LIMIT ?";
-    params.push(limit + 1);
-    const [rows] = await pool.query(command, params);
-    const hasMore = rows.length > limit;
-    const page = hasMore ? rows.slice(0, limit) : rows;
-    const last = page[page.length - 1];
-    const nextCursor = hasMore && last
-        ? Buffer.from(JSON.stringify({ date: last._cursorDate, id: last.id })).toString("base64url")
-        : null;
-    const transactions = page.map(({ _cursorDate, ...transaction }) => ({
-        ...transaction,
-        amount: Number(transaction.amount)
-    }));
-    return { transactions, nextCursor };
-};
-
-module.exports = { createTransaction, deleteTransaction, getTransactions };
+module.exports={createTransaction,deleteTransaction,getTransactions};

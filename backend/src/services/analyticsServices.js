@@ -1,158 +1,27 @@
-const pool = require("../config/db");
-const { toMinorUnits, fromMinorUnits } = require("../utils/money");
-
-const getAnalytics = async (tokenUserId) => {
-
-    const [
-        [[totalIncome]],
-        [[totalExpense]],
-        [[averageDailyExpense]],
-        [monthlyTrend],
-        [expenseByCategory],
-        [incomeByCategory],
-        [heatmap],
-    ] = await Promise.all([
-
-        pool.query(
-            `SELECT COALESCE(SUM(amount),0) AS totalIncome
-             FROM transactions
-             WHERE user_id = ?
-             AND transaction_type = 'income'`,
-            [tokenUserId]
-        ),
-
-        pool.query(
-            `SELECT COALESCE(SUM(amount),0) AS totalExpense
-             FROM transactions
-             WHERE user_id = ?
-             AND transaction_type = 'expense'`,
-            [tokenUserId]
-        ),
-
-        pool.query(
-            `SELECT
-                COALESCE(AVG(dailyExpense),0) AS averageDailyExpense
-             FROM
-             (
-                 SELECT
-                     DATE(transaction_datetime) AS transactionDate,
-                     SUM(amount) AS dailyExpense
-                 FROM transactions
-                 WHERE user_id = ?
-                 AND transaction_type = 'expense'
-                 GROUP BY DATE(transaction_datetime)
-             ) AS dailyExpenses`,
-            [tokenUserId]
-        ),
-
-        pool.query(
-            `SELECT
-                DATE_FORMAT(transaction_datetime,'%Y-%m') AS month,
-                SUM(
-                    CASE
-                        WHEN transaction_type='income'
-                        THEN amount
-                        ELSE 0
-                    END
-                ) AS income,
-                SUM(
-                    CASE
-                        WHEN transaction_type='expense'
-                        THEN amount
-                        ELSE 0
-                    END
-                ) AS expense
-             FROM transactions
-             WHERE user_id=?
-             GROUP BY DATE_FORMAT(transaction_datetime,'%Y-%m')
-             ORDER BY month`,
-            [tokenUserId]
-        ),
-        pool.query(
-        `SELECT
-            c.name AS category,
-            SUM(t.amount) AS amount
-         FROM transactions t
-         JOIN categories c
-         ON t.category_id = c.id
-         WHERE t.user_id = ?
-         AND t.transaction_type = 'expense'
-         GROUP BY c.id, c.name
-         ORDER BY amount DESC`,
-        [tokenUserId]
-    ),
-
-    pool.query(
-        `SELECT
-            c.name AS category,
-            SUM(t.amount) AS amount
-         FROM transactions t
-         JOIN categories c
-         ON t.category_id = c.id
-         WHERE t.user_id = ?
-         AND t.transaction_type = 'income'
-         GROUP BY c.id, c.name
-         ORDER BY amount DESC`,
-        [tokenUserId]
-    ),
-
-    pool.query(
-    `SELECT
-    DATE(transaction_datetime) AS date,
-    SUM(amount) AS amount
-        FROM transactions
-        WHERE user_id = ?
-        AND transaction_type = 'expense'
-        AND transaction_datetime >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
-        GROUP BY DATE(transaction_datetime)
-        ORDER BY date;`,
-    [tokenUserId]
-    ),
-
-    ]);
-
-    const totalIncomeMinor = toMinorUnits(totalIncome.totalIncome);
-    const totalExpenseMinor = toMinorUnits(totalExpense.totalExpense);
-    const netSavingsMinor = totalIncomeMinor - totalExpenseMinor;
-    const netSavings = Number(fromMinorUnits(netSavingsMinor));
-    const savingsRate = totalIncomeMinor === 0
-        ? 0
-        : Number((BigInt(netSavingsMinor) * 10000n / BigInt(totalIncomeMinor))) / 100;
-
-    return {
-        overview: {
-            totalIncome: Number(fromMinorUnits(totalIncomeMinor)),
-            totalExpense: Number(fromMinorUnits(totalExpenseMinor)),
-            netSavings,
-            savingsRate,
-            averageDailyExpense: Number(averageDailyExpense.averageDailyExpense)
-        },
-
-        monthlyTrend: monthlyTrend.map(item => ({
-            month: item.month,
-            income: Number(item.income),
-            expense: Number(item.expense)
-        })),
-
-        expenseByCategory: expenseByCategory.map(item => ({
-        category: item.category,
-        amount: Number(item.amount)
-        })),
-
-        incomeByCategory: incomeByCategory.map(item => ({
-        category: item.category,
-        amount: Number(item.amount)
-    })),
-
-    heatmap: heatmap.map(item => ({
-    date: item.date,
-    amount: Number(item.amount)
-    })),
-
-
-    };
+const pool=require('../config/db');
+const {toMinorUnits,fromMinorUnits}=require('../utils/money');
+const amount=v=>Number(fromMinorUnits(toMinorUnits(v)));
+const getAnalytics=async userId=>{
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const u=await client.query('SELECT timezone,currency FROM users WHERE id=$1',[userId]);
+  if(!u.rows.length){const e=new Error('User not found');e.status=401;throw e;}
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:u.rows[0].timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const d=Object.fromEntries(parts.map(x=>[x.type,x.value]));const today=`${d.year}-${d.month}-${d.day}`;
+  const start=new Date(`${today}T00:00:00Z`);start.setUTCDate(start.getUTCDate()-364);const startDate=start.toISOString().slice(0,10);
+  const base=`FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE t.user_id=$1 AND t.kind='standard' AND t.deleted_at IS NULL AND a.is_archived=false`;
+  const totals=await client.query(`SELECT COALESCE(SUM(t.amount) FILTER(WHERE t.direction='in'),0) income,COALESCE(SUM(t.amount) FILTER(WHERE t.direction='out'),0) expense ${base}`,[userId]);
+  const average=await client.query(`SELECT COALESCE(ROUND(AVG(day_total),2),0) avg FROM generate_series($2::date,$3::date,'1 day') d(day) LEFT JOIN LATERAL (SELECT COALESCE(SUM(t.amount),0) day_total ${base} AND t.direction='out' AND t.txn_date=d.day::date) daily ON true`,[userId,startDate,today]);
+  const monthly=await client.query(`SELECT to_char(date_trunc('month',t.txn_date),'YYYY-MM') AS "month",COALESCE(SUM(t.amount) FILTER(WHERE t.direction='in'),0) AS income,COALESCE(SUM(t.amount) FILTER(WHERE t.direction='out'),0) AS expense ${base} GROUP BY 1 ORDER BY 1`,[userId]);
+  const byCategory=async direction=>client.query(`SELECT c.name category,SUM(t.amount) amount FROM transactions t JOIN accounts a ON a.id=t.account_id JOIN categories c ON c.id=t.category_id AND c.kind=$2 WHERE t.user_id=$1 AND t.kind='standard' AND t.deleted_at IS NULL AND a.is_archived=false AND t.direction=$3 GROUP BY c.id,c.name ORDER BY amount DESC`,[userId,direction,direction==='expense'?'out':'in']);
+  const expenses=await byCategory('expense');
+  const incomes=await byCategory('income');
+  const heat=await client.query(`SELECT t.txn_date date,SUM(t.amount) amount ${base} AND t.direction='out' AND t.txn_date BETWEEN $2::date AND $3::date GROUP BY t.txn_date ORDER BY t.txn_date`,[userId,startDate,today]);
+  const incomeMinor=toMinorUnits(totals.rows[0].income),expenseMinor=toMinorUnits(totals.rows[0].expense),netMinor=incomeMinor-expenseMinor;
+  const income=Number(fromMinorUnits(incomeMinor)),expense=Number(fromMinorUnits(expenseMinor)),netSavings=Number(fromMinorUnits(netMinor));
+  await client.query('COMMIT');
+  return {currency:u.rows[0].currency,overview:{totalIncome:income,totalExpense:expense,netSavings,savingsRate:incomeMinor===0?0:Number(BigInt(netMinor)*10000n/BigInt(incomeMinor))/100,averageDailyExpense:amount(average.rows[0].avg)},monthlyTrend:monthly.rows.map(x=>({month:x.month,income:amount(x.income),expense:amount(x.expense)})),expenseByCategory:expenses.rows.map(x=>({category:x.category,amount:amount(x.amount)})),incomeByCategory:incomes.rows.map(x=>({category:x.category,amount:amount(x.amount)})),heatmap:heat.rows.map(x=>({date:x.date,amount:amount(x.amount)}))};
+ }catch(e){try{await client.query('ROLLBACK');}catch{}throw e;}finally{client.release();}
 };
-
-module.exports = {
-    getAnalytics
-};
+module.exports={getAnalytics};
