@@ -48,12 +48,12 @@ const handleChange = (e) => {
 
 const handleApply = () => {
 
-    const payload = {
-        minAmt: filters.minAmt,
-        maxAmt: filters.maxAmt,
-        startDate: filters.startDate,
-        endDate: filters.endDate,
-    };
+    const payload = {};
+
+    if (filters.minAmt !== "") payload.minAmt = filters.minAmt;
+    if (filters.maxAmt !== "") payload.maxAmt = filters.maxAmt;
+    if (filters.startDate !== "") payload.startDate = filters.startDate;
+    if (filters.endDate !== "") payload.endDate = filters.endDate;
 
     if (filters.account) {
 

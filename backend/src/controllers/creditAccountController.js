@@ -10,8 +10,7 @@ const creditAccountRegister = async (req, res, next) => {
             name,
             creditLimit,
             currentOutstanding,
-            dueDay,
-            color
+            dueDay
         } = req.body;
 
         await createCreditAccount(
@@ -19,7 +18,6 @@ const creditAccountRegister = async (req, res, next) => {
             creditLimit,
             currentOutstanding,
             dueDay,
-            color,
             req.user.userId
         );
 

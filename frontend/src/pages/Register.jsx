@@ -1,4 +1,4 @@
-import { useForm } from "react-hook-form";
+﻿import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 
@@ -6,7 +6,6 @@ import { registerSchema } from "../validations/registerSchema";
 import { registerUser } from "../api/authApi";
 
 import Input from "../components/common/Input";
-import Select from "../components/common/Select";
 import Button from "../components/common/Button";
 
 export default function Register() {
@@ -28,7 +27,6 @@ export default function Register() {
             email: "",
             password: "",
             confirmPassword:"",
-            currency: "INR",
         },
     });
 
@@ -118,32 +116,7 @@ return (
                     {...register("confirmPassword")}
                     error={errors.confirmPassword?.message}
                 />
-
-                <Select
-                    label="Currency"
-                    options={[
-                        {
-                            value: "INR",
-                            label: "Indian Rupee (₹)",
-                        },
-                        {
-                            value: "USD",
-                            label: "US Dollar ($)",
-                        },
-                        {
-                            value: "EUR",
-                            label: "Euro (€)",
-                        },
-                        {
-                            value: "GBP",
-                            label: "British Pound (£)",
-                        },
-                    ]}
-                    {...register("currency")}
-                    error={errors.currency?.message}
-                />
-
-                <Button
+<Button
                     type="submit"
                     className="w-full"
                     disabled={isSubmitting}
@@ -169,3 +142,5 @@ return (
         </div>
     </div>
 )}
+
+

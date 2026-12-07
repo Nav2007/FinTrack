@@ -36,10 +36,6 @@ export const registerSchema = z
 
         confirmPassword: z
             .string(),
-
-        currency: z
-            .string()
-            .min(1, "Please select a currency"),
     })
     .refine(
         (data) => data.password === data.confirmPassword,

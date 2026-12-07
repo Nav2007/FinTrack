@@ -20,7 +20,6 @@ export default function CreditAccountForm({ onSuccess }) {
             creditLimit: "",
             currentOutstanding: "",
             dueDay: "",
-            color: "#DC2626",
         },
     });
 
@@ -75,18 +74,6 @@ export default function CreditAccountForm({ onSuccess }) {
                 error={errors.dueDay?.message}
                 {...register("dueDay")}
             />
-
-            <div>
-                <label className="mb-2 block text-sm font-medium">
-                    Color
-                </label>
-
-                <input
-                    type="color"
-                    className="h-11 w-20 cursor-pointer rounded"
-                    {...register("color")}
-                />
-            </div>
 
             <Button
                 type="submit"

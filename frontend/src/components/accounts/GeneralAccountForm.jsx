@@ -19,7 +19,6 @@ export default function GeneralAccountForm({ onSuccess }) {
         defaultValues: {
             name: "",
             openingBalance: "",
-            color: "#2563EB",
         },
     });
 
@@ -61,20 +60,6 @@ export default function GeneralAccountForm({ onSuccess }) {
                 error={errors.openingBalance?.message}
                 {...register("openingBalance")}
             />
-
-            <div>
-
-                <label className="mb-2 block text-sm font-medium">
-                    Color
-                </label>
-
-                <input
-                    type="color"
-                    className="h-11 w-20 cursor-pointer rounded"
-                    {...register("color")}
-                />
-
-            </div>
 
             <Button
                 type="submit"

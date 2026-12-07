@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { toMinorUnits, fromMinorUnits } = require("../utils/money");
 
 const getAnalytics = async (tokenUserId) => {
 
@@ -110,22 +111,18 @@ const getAnalytics = async (tokenUserId) => {
 
     ]);
 
-    const netSavings =
-        Number(totalIncome.totalIncome) -
-        Number(totalExpense.totalExpense);
-    const savingsRate =
-    Number(totalIncome.totalIncome) === 0
+    const totalIncomeMinor = toMinorUnits(totalIncome.totalIncome);
+    const totalExpenseMinor = toMinorUnits(totalExpense.totalExpense);
+    const netSavingsMinor = totalIncomeMinor - totalExpenseMinor;
+    const netSavings = Number(fromMinorUnits(netSavingsMinor));
+    const savingsRate = totalIncomeMinor === 0
         ? 0
-        : Number(
-            (
-                (netSavings / Number(totalIncome.totalIncome)) * 100
-            ).toFixed(2)
-        );
+        : Number((BigInt(netSavingsMinor) * 10000n / BigInt(totalIncomeMinor))) / 100;
 
     return {
         overview: {
-            totalIncome: Number(totalIncome.totalIncome),
-            totalExpense: Number(totalExpense.totalExpense),
+            totalIncome: Number(fromMinorUnits(totalIncomeMinor)),
+            totalExpense: Number(fromMinorUnits(totalExpenseMinor)),
             netSavings,
             savingsRate,
             averageDailyExpense: Number(averageDailyExpense.averageDailyExpense)

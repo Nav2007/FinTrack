@@ -35,7 +35,8 @@ const registerSchema = z.object({
 
     currency: z
         .string()
-        .min(1, "Please select a currency")
+        .length(3, "Currency must be a three-letter code")
+        .default("INR")
 });
 
 module.exports = {

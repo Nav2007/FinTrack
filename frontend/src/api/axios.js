@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-    baseURL: "http://localhost:5000/api",
+    baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
 });
 
 API.interceptors.request.use((config) => {
@@ -17,7 +17,8 @@ API.interceptors.request.use((config) => {
 API.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        const isPublicAuthRequest = /^\/auth\/(login|register)(?:$|\?)/.test(error.config?.url || "");
+        if (error.response?.status === 401 && !isPublicAuthRequest) {
             // Remove the invalid/expired token
             localStorage.removeItem("token");
 

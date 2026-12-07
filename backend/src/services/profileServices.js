@@ -136,7 +136,7 @@ const changePassword = async (
 
     const hashedPassword = await bcrypt.hash(
         newPassword,
-        10
+        12
     );
 
     await pool.query(

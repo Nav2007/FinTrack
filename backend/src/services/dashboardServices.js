@@ -1,4 +1,5 @@
 const pool=require("../config/db")
+const { toMinorUnits, fromMinorUnits } = require("../utils/money");
 
 const dashboard=async(tokenUserId)=>{
     const [user]=await pool.query("SELECT first_name from users WHERE id= ?",[tokenUserId])
@@ -56,17 +57,26 @@ const dashboard=async(tokenUserId)=>{
             [tokenUserId]
         );
 
-        const remainingFunds =
-            Number(generalBalance.totalGeneralBalance) +
-            Number(creditBalance.totalAvailableCredit);
+        const remainingFundsMinor =
+            toMinorUnits(generalBalance.totalGeneralBalance) +
+            toMinorUnits(creditBalance.totalAvailableCredit);
+        const remainingFunds = Number(fromMinorUnits(remainingFundsMinor));
     
     
     return {
     userFirstName,
     remainingFunds,
-    recentTransactions: RecentTransactions,
-    topCategories: categories,
-    mostSpendingAccount: mostSpending[0] ?? null
+    recentTransactions: RecentTransactions.map(transaction => ({
+        ...transaction,
+        amount: Number(transaction.amount)
+    })),
+    topCategories: categories.map(category => ({
+        ...category,
+        totalSpent: Number(category.totalSpent)
+    })),
+    mostSpendingAccount: mostSpending[0]
+        ? { ...mostSpending[0], totalSpent: Number(mostSpending[0].totalSpent) }
+        : null
     }
 }
 module.exports = {

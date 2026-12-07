@@ -20,8 +20,4 @@ export const creditAccountSchema = z.object({
         .int("Due day must be an integer")
         .min(1, "Due day must be between 1 and 31")
         .max(31, "Due day must be between 1 and 31"),
-
-    color: z
-        .string()
-        .min(1, "Color is required"),
 });

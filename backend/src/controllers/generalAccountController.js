@@ -8,14 +8,12 @@ const generalAccountRegister = async (req, res, next) => {
 
         const {
             name,
-            openingBalance,
-            color
+            openingBalance
         } = req.body;
 
         await createGeneralAccount(
             name,
             openingBalance,
-            color,
             req.user.userId
         );
 

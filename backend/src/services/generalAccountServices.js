@@ -1,11 +1,14 @@
 const pool = require("../config/db");
+const { toMinorUnits, fromMinorUnits } = require("../utils/money");
+const { randomAccountColor } = require("../utils/accountColor");
 
 const createGeneralAccount = async (
     name,
     openingBalance,
-    color,
     userId
 ) => {
+    const openingBalanceAmount = fromMinorUnits(toMinorUnits(openingBalance));
+    const color = randomAccountColor();
 
     const [existingAccount] = await pool.query(
         `SELECT id
@@ -37,8 +40,8 @@ const createGeneralAccount = async (
         [
             userId,
             name,
-            openingBalance,
-            openingBalance,
+            openingBalanceAmount,
+            openingBalanceAmount,
             color
         ]
     );
@@ -62,7 +65,10 @@ const getGeneralAccounts = async (userId) => {
         [userId]
     );
 
-    return accounts;
+    return accounts.map(account => ({
+        ...account,
+        currentBalance: Number(account.currentBalance)
+    }));
 };
 
 module.exports = {

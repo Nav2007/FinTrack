@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import Card from "../../components/common/Card";
 import PageHeader from "../../components/common/PageHeader";
@@ -9,26 +9,39 @@ import { getDashboard } from "../../api/dashboardApi";
 export default function Dashboard() {
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const response = await getDashboard();
-        setDashboardData(response);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchDashboard();
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await getDashboard();
+      setDashboardData(response);
+    } catch (err) {
+      console.error(err);
+      setError("Could not load your dashboard. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  // Fetching on route entry is intentional; the loader sets the request state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
 
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
         <p className="text-gray-500">Loading dashboard...</p>
+      </div>
+    );
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div role="alert" className="space-y-3 rounded-xl border p-6">
+        <p>{error || "Dashboard data is unavailable."}</p>
+        <button type="button" onClick={fetchDashboard} className="font-medium text-blue-600 hover:underline">Retry</button>
       </div>
     );
   }

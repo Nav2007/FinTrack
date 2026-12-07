@@ -1,13 +1,26 @@
 const pool = require("../config/db");
+const { toMinorUnits, fromMinorUnits } = require("../utils/money");
+const { randomAccountColor } = require("../utils/accountColor");
 
 const createCreditAccount = async (
     name,
     creditLimit,
     currentOutstanding,
     dueDay,
-    color,
     userId
 ) => {
+    const color = randomAccountColor();
+
+    const creditLimitMinor = toMinorUnits(creditLimit);
+    const currentOutstandingMinor = toMinorUnits(currentOutstanding);
+    if (currentOutstandingMinor > creditLimitMinor) {
+        const error = new Error("Outstanding cannot exceed the credit limit");
+        error.status = 400;
+        error.field = "currentOutstanding";
+        throw error;
+    }
+    const creditLimitAmount = fromMinorUnits(creditLimitMinor);
+    const currentOutstandingAmount = fromMinorUnits(currentOutstandingMinor);
 
     const [existingAccount] = await pool.query(
         `SELECT id
@@ -41,9 +54,9 @@ const createCreditAccount = async (
         [
             userId,
             name,
-            creditLimit,
-            currentOutstanding,
-            currentOutstanding,
+            creditLimitAmount,
+            currentOutstandingAmount,
+            currentOutstandingAmount,
             dueDay,
             color
         ]
@@ -70,7 +83,11 @@ const getCreditAccounts = async (userId) => {
         [userId]
     );
 
-    return accounts;
+    return accounts.map(account => ({
+        ...account,
+        creditLimit: Number(account.creditLimit),
+        currentOutstanding: Number(account.currentOutstanding)
+    }));
 };
 
 module.exports = {

@@ -18,14 +18,15 @@ const createTransaction = async (req, res, next) => {
 
 const getTransactions = async (req, res, next) => {
     try {
-        const transactions = await transactionService.getTransactions(
+        const { transactions, nextCursor } = await transactionService.getTransactions(
             req.user.userId,
-            req.query
+            req.validatedQuery
         );
 
         res.status(200).json({
             message: "Transactions fetched successfully.",
-            transactions
+            transactions,
+            nextCursor
         });
     } catch (err) {
         next(err);
@@ -34,7 +35,7 @@ const getTransactions = async (req, res, next) => {
 
 const deleteTransaction = async (req, res, next) => {
     try {
-        const transactionId = Number(req.params.transactionId);
+        const { transactionId } = req.validatedParams;
 
         await transactionService.deleteTransaction(
             transactionId,

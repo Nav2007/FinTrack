@@ -10,8 +10,4 @@ export const generalAccountSchema = z.object({
     openingBalance: z.coerce
         .number()
         .min(0, "Opening balance cannot be negative"),
-
-    color: z
-        .string()
-        .min(1, "Color is required"),
 });

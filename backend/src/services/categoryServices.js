@@ -5,10 +5,9 @@ const createCategory = async (name, userId, type) => {
     const [existingCategory] = await pool.query(
         `SELECT id
          FROM categories
-         WHERE type = ?
-         AND name = ?
-         AND (user_id = ? OR user_id IS NULL)`,
-        [type, name, userId]
+         WHERE name = ?
+         AND (user_id = ? OR (user_id IS NULL AND type = ?))`,
+        [name, userId, type]
     );
 
     if (existingCategory.length > 0) {
