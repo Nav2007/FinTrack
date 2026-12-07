@@ -1,14 +1,13 @@
-const env = require("./src/config/env");
-
+const env = require('./src/config/env');
 module.exports = {
-    client: "mysql2",
+    client: 'pg',
     connection: {
-        host: env.DB_HOST,
-        port: env.DB_PORT,
-        user: env.DB_USER,
-        password: env.DB_PASSWORD,
-        database: env.databaseName
+        connectionString: process.env.NODE_ENV === 'test'
+            ? env.DATABASE_URL_TEST
+            : (env.MIGRATION_DATABASE_URL || env.DATABASE_URL),
+        ssl: env.PG_SSL ? { rejectUnauthorized: false } : undefined
     },
-    migrations: { directory: "./db/migrations", tableName: "knex_migrations" },
-    seeds: { directory: "./db/seeds" }
+    pool: { min: 0, max: 5 },
+    migrations: { directory: './db/migrations', tableName: 'knex_migrations' },
+    seeds: { directory: './db/seeds' }
 };
