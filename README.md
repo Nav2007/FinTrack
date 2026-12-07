@@ -12,7 +12,7 @@ FinTrack is a personal finance tracker with a React/Vite frontend and a Node.js/
 ## Local setup
 
 1. Install Node.js 20 or newer, npm, and Docker Desktop.
-2. From the repository root, start PostgreSQL: `docker compose up -d`. Compose creates `fintrack_dev` and `fintrack_test`, and stores database files in a named volume.
+2. From the repository root, start PostgreSQL: `docker compose up -d`. Compose publishes PostgreSQL at `127.0.0.1:5433` on your computer (port `5432` inside the container), creates `fintrack_dev` and `fintrack_test`, and stores database files in a named volume.
 3. Copy `backend/.env.example` to `backend/.env`. The example uses the Compose defaults. Replace the JWT secret with a random value before sharing the environment.
 4. In `backend`, run `npm install`, `npm run migrate`, `npm run seed`, then `npm run dev`.
 5. In `frontend`, run `npm install` and `npm run dev`. Vite serves the UI at `http://localhost:5173`.
