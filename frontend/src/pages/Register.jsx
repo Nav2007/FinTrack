@@ -7,10 +7,12 @@ import { registerUser } from "../api/authApi";
 
 import Input from "../components/common/Input";
 import Button from "../components/common/Button";
+import { useState } from "react";
 
 export default function Register() {
 
     const navigate = useNavigate();
+    const [formError,setFormError]=useState("");
 
     const {
         register,
@@ -32,6 +34,7 @@ export default function Register() {
 
     const onSubmit = async (data) => {
     try {
+        setFormError("");
         await registerUser(data);
 
         navigate("/login");
@@ -49,7 +52,7 @@ export default function Register() {
             return;
         }
 
-        console.error(err);
+        setFormError(response?.message || "Could not create your account. Check your connection and try again.");
     }
 };
 
@@ -71,6 +74,7 @@ return (
                 onSubmit={handleSubmit(onSubmit)}
                 className="space-y-4"
             >
+                {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
 
                 <Input
                     label="First Name"

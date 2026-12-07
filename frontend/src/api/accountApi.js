@@ -5,12 +5,7 @@ export const getAccounts = async () => {
   return response.data;
 };
 
-export const createGeneralAccount = async (data) => {
-  const response = await API.post("/accounts/general", data);
-  return response.data;
-};
-
-export const createCreditAccount = async (data) => {
-  const response = await API.post("/accounts/credit", data);
+export const createAccount = async (data) => {
+  const response = await API.post("/accounts", data);
   return response.data;
 };

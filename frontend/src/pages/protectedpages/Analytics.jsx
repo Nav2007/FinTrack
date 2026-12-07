@@ -4,7 +4,7 @@ import MonthlyTrendChart from "../../components/analytics/MonthlyTrendChart";
 import { getAnalytics } from "../../api/analyticsApi";
 import ExpensePieChart from "../../components/analytics/ExpensePieChart";
 import IncomePieChart from "../../components/analytics/IncomePieChart";
-// import ExpenseHeatmap from "../../components/analytics/ExpenseHeatmap";
+import ExpenseHeatmap from "../../components/analytics/ExpenseHeatmap";
 
 export default function Analytics() {
     const [analytics, setAnalytics] = useState(null);
@@ -16,6 +16,7 @@ export default function Analytics() {
         setError("");
         try {
             const response = await getAnalytics();
+            localStorage.setItem("fintrack_currency", response.currency || "INR");
             setAnalytics(response);
         } catch (err) {
             console.error(err);
@@ -51,7 +52,7 @@ export default function Analytics() {
            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ExpensePieChart data={analytics.expenseByCategory}/>
         <IncomePieChart data={analytics.incomeByCategory}/>
-        {/* <ExpenseHeatmap data={analytics.heatmap}/> */}
+        <ExpenseHeatmap data={analytics.heatmap}/>
 </div>
            
         </div>

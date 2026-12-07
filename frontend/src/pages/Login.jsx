@@ -7,9 +7,11 @@ import { loginUser } from "../api/authApi";
 
 import Input from "../components/common/Input";
 import Button from "../components/common/Button";
+import { useState } from "react";
 
 export default function Login() {
     const navigate = useNavigate();
+    const [formError,setFormError]=useState("");
 
     const {
         register,
@@ -26,9 +28,11 @@ export default function Login() {
 
     const onSubmit = async (data) => {
         try {
+            setFormError("");
             const response = await loginUser(data);
 
             localStorage.setItem("token", response.token);
+            localStorage.setItem("fintrack_currency", response.currency || "INR");
 
             navigate("/");
         } catch (err) {
@@ -43,7 +47,7 @@ export default function Login() {
                 return;
             }
 
-            console.error(err);
+            setFormError(response?.message || "Could not sign in. Check your connection and try again.");
         }
     };
 
@@ -64,6 +68,7 @@ export default function Login() {
                     onSubmit={handleSubmit(onSubmit)}
                     className="space-y-4"
                 >
+                    {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
                     <Input
                         label="Username"
                         autoComplete="username"

@@ -57,10 +57,7 @@ const handleApply = () => {
 
     if (filters.account) {
 
-        const [accountType, accountId] = filters.account.split("-");
-
-        payload.accountType = accountType;
-        payload.accountId = Number(accountId);
+        payload.accountId = Number(filters.account);
 
     }
 
@@ -99,7 +96,7 @@ return (
                 {accounts.map((account) => (
                     <option
                         key={`${account.type}-${account.id}`}
-                        value={`${account.type}-${account.id}`}
+                        value={account.id}
                     >
                         {account.name}
                     </option>

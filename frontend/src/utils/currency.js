@@ -1,0 +1,1 @@
+export const formatCurrency=(value,currency=localStorage.getItem('fintrack_currency')||'INR')=>new Intl.NumberFormat(undefined,{style:'currency',currency,maximumFractionDigits:2}).format(value == null ? '0' : String(value));
